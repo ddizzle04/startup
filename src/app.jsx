@@ -3,11 +3,43 @@ import React from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '../style.css';
 
+import { BrowserRouter, NavLink, Routes, Route } from 'react-router-dom';
+
+import { Home } from './home/home';
+import { Rankings } from './rankings/rankings';
+import { Community } from './community/community';
+import { Compare } from './compare/compare';
+import { About } from './about/about';
+
 export default function App() {
   return (
-    <main className="container text-center mt-5">
-      <h1>NBA Player Ranker</h1>
-      <p>React is working!</p>
-    </main>
+    <BrowserRouter>
+      <header>
+        <h1>NBA Player Ranker</h1>
+
+        <nav>
+          <NavLink to="/">Home</NavLink>
+          <NavLink to="/rankings">My Rankings</NavLink>
+          <NavLink to="/community">Community</NavLink>
+          <NavLink to="/compare">Compare</NavLink>
+          <NavLink to="/about">About</NavLink>
+        </nav>
+      </header>
+
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/rankings" element={<Rankings />} />
+        <Route path="/community" element={<Community />} />
+        <Route path="/compare" element={<Compare />} />
+        <Route path="/about" element={<About />} />
+      </Routes>
+
+      <footer>
+        <p>Dayne Stewart</p>
+        <a href="https://github.com/ddizzle04/startup">
+          GitHub
+        </a>
+      </footer>
+    </BrowserRouter>
   );
 }
