@@ -35,9 +35,9 @@ export default function App() {
       </Routes>
 
       <footer>
-        <p>Dayne Stewart</p>
+        <p>Created by Dayne Stewart</p>
         <a href="https://github.com/ddizzle04/startup">
-          GitHub
+          GitHub Repository
         </a>
       </footer>
     </BrowserRouter>
