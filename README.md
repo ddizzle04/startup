@@ -96,10 +96,10 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Bundled using Vite** - I did not complete this part of the deliverable.
-- [ ] **Components** - I did not complete this part of the deliverable.
-- [ ] **Router** - I did not complete this part of the deliverable.
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **Bundled using Vite** - I installed Vite and configured npm scripts to run and build my React application. I successfully ran npm run build.
+- [x] **Components** - I converted my five original HTML pages into React components: Home, Rankings, Community, Compare, and About. I kept my original CSS and Bootstrap styling.
+- [x] **Router** - I used React Router with BrowserRouter, NavLink, Routes, and Route to navigate between my five pages.
 
 ## 🚀 React part 2: Reactivity deliverable
 
