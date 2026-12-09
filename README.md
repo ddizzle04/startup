@@ -105,9 +105,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **All functionality implemented or mocked out** - I did not complete this part of the deliverable.
-- [ ] **Hooks** - I did not complete this part of the deliverable.
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **All functionality implemented or mocked out** - Home supports mock login, account creation, and logout. My Rankings lets users add, remove, reorder, and save players. Community voting updates the leaderboard and a timer simulates live updates. Compare shows saved rankings next to sample fan lists and calculates an opinion report from the Community leaderboard.
+- [x] **Hooks** - I used useState for the signed in user, rankings, votes, and comparison selection. I used useEffect to save the username and votes in localStorage and to start and clean up the Community timer.
 
 ## 🚀 Service deliverable
 
