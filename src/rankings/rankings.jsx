@@ -1,50 +1,62 @@
-
 import React from 'react';
+import 'bootstrap/dist/css/bootstrap.min.css';
+import '../style.css';
 
-export function Rankings() {
+import { BrowserRouter, NavLink, Routes, Route } from 'react-router-dom';
+
+import { Home } from './home/home';
+import { Rankings } from './rankings/rankings';
+import { Community } from './community/community';
+import { Compare } from './compare/compare';
+import { About } from './about/about';
+
+export default function App() {
+  const [userName, setUserName] = React.useState(
+    () => localStorage.getItem('nbaRankerUser') || ''
+  );
+
+  React.useEffect(() => {
+    if (userName) {
+      localStorage.setItem('nbaRankerUser', userName);
+    } else {
+      localStorage.removeItem('nbaRankerUser');
+    }
+  }, [userName]);
+
   return (
-    <main className="container">
-      <h2>My Top 25 NBA Players</h2>
-      <p>Create your own ranking of the best NBA players.</p>
-      <p>Current user: Guest</p>
+    <BrowserRouter>
+      <header>
+        <h1>NBA Player Ranker</h1>
 
-      <h3>My Rankings</h3>
+        <nav>
+          <NavLink to="/">Home</NavLink>
+          <NavLink to="/rankings">My Rankings</NavLink>
+          <NavLink to="/community">Community</NavLink>
+          <NavLink to="/compare">Compare</NavLink>
+          <NavLink to="/about">About</NavLink>
+        </nav>
+      </header>
 
-      <h3>Featured Player</h3>
-      <img
-        src="https://cdn.nba.com/headshots/nba/latest/1040x760/1630162.png"
-        alt="Anthony Edwards"
-        width="200"
-      />
-      <p>Anthony Edwards - Minnesota Timberwolves</p>
+      <Routes>
+        <Route
+          path="/"
+          element={<Home userName={userName} onUserChange={setUserName} />}
+        />
+        <Route
+          path="/rankings"
+          element={<Rankings key={userName} userName={userName} />}
+        />
+        <Route path="/community" element={<Community />} />
+        <Route path="/compare" element={<Compare />} />
+        <Route path="/about" element={<About />} />
+      </Routes>
 
-      <ol className="list-group list-group-numbered">
-        <li className="list-group-item">Nikola Jokic</li>
-        <li className="list-group-item">Shai Gilgeous-Alexander</li>
-        <li className="list-group-item">Giannis Antetokounmpo</li>
-        <li className="list-group-item">Luka Doncic</li>
-        <li className="list-group-item">Anthony Edwards</li>
-      </ol>
-
-      <p>More players will be added here.</p>
-
-      <h3>Add a Player</h3>
-      <label htmlFor="player">Player name:</label>
-      <input
-        type="text"
-        id="player"
-        className="form-control"
-        placeholder="Enter NBA player name"
-      />
-
-      <button type="button" className="btn btn-primary">
-        Add Player
-      </button>
-      <button type="button" className="btn btn-success">
-        Save Rankings
-      </button>
-
-      <p>Rankings will eventually be saved here.</p>
-    </main>
+      <footer>
+        <p>Created by Dayne Stewart</p>
+        <a href="https://github.com/ddizzle04/startup">
+          GitHub Repository
+        </a>
+      </footer>
+    </BrowserRouter>
   );
 }
