@@ -21,6 +21,13 @@ export function Home({ userName, onUserChange }) {
         with other fans.
       </p>
 
+        <a
+            className="btn btn-outline-secondary mb-3"
+            href="https://github.com/ddizzle04/startup"
+        >
+        View GitHub Repository
+        </a>
+
       {userName ? (
         <button
           type="button"
