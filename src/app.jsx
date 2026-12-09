@@ -1,4 +1,3 @@
-
 import React from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '../style.css';
@@ -12,6 +11,18 @@ import { Compare } from './compare/compare';
 import { About } from './about/about';
 
 export default function App() {
+  const [userName, setUserName] = React.useState(
+    () => localStorage.getItem('nbaRankerUser') || ''
+  );
+
+  React.useEffect(() => {
+    if (userName) {
+      localStorage.setItem('nbaRankerUser', userName);
+    } else {
+      localStorage.removeItem('nbaRankerUser');
+    }
+  }, [userName]);
+
   return (
     <BrowserRouter>
       <header>
@@ -27,7 +38,10 @@ export default function App() {
       </header>
 
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route
+          path="/"
+          element={<Home userName={userName} onUserChange={setUserName} />}
+        />
         <Route path="/rankings" element={<Rankings />} />
         <Route path="/community" element={<Community />} />
         <Route path="/compare" element={<Compare />} />
