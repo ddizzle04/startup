@@ -1,13 +1,93 @@
 const express = require('express');
+const cookieParser = require('cookie-parser');
+const bcrypt = require('bcryptjs');
+const { randomUUID } = require('node:crypto');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
 
+const users = new Map();
+const sessions = new Map();
+const authCookie = 'nbaRankerToken';
+
+app.set('trust proxy', 'loopback');
 app.use(express.json());
+app.use(cookieParser());
 app.use(express.static('public'));
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
+});
+
+function startSession(req, res, username) {
+  sessions.delete(req.cookies[authCookie]);
+
+  const token = randomUUID();
+  sessions.set(token, username);
+  res.cookie(authCookie, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: req.secure,
+  });
+  res.json({ username });
+}
+
+function readCredentials(body) {
+  const username = typeof body?.username === 'string' ? body.username.trim() : '';
+  const password = typeof body?.password === 'string' ? body.password : '';
+
+  if (!username || !password || Buffer.byteLength(password, 'utf8') > 72) {
+    return null;
+  }
+
+  return { username, password };
+}
+
+app.post('/api/auth/create', async (req, res) => {
+  const credentials = readCredentials(req.body);
+  if (!credentials) {
+    return res.status(400).json({ msg: 'Enter a username and a password up to 72 bytes.' });
+  }
+
+  const { username, password } = credentials;
+  const passwordHash = await bcrypt.hash(password, 10);
+
+  if (users.has(username)) {
+    return res.status(409).json({ msg: 'That username is already taken.' });
+  }
+
+  users.set(username, passwordHash);
+  startSession(req, res, username);
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  const credentials = readCredentials(req.body);
+  if (!credentials) {
+    return res.status(400).json({ msg: 'Enter a username and a password up to 72 bytes.' });
+  }
+
+  const { username, password } = credentials;
+  const passwordHash = users.get(username);
+  if (!passwordHash || !(await bcrypt.compare(password, passwordHash))) {
+    return res.status(401).json({ msg: 'Invalid username or password.' });
+  }
+
+  startSession(req, res, username);
+});
+
+app.get('/api/auth/session', (req, res) => {
+  const username = sessions.get(req.cookies[authCookie]);
+  if (!username) {
+    return res.status(401).json({ msg: 'Please log in.' });
+  }
+
+  res.json({ username });
+});
+
+app.delete('/api/auth/logout', (req, res) => {
+  sessions.delete(req.cookies[authCookie]);
+  res.clearCookie(authCookie);
+  res.status(204).end();
 });
 
 app.listen(port, () => {
