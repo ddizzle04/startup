@@ -113,14 +113,14 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Node.js/Express HTTP service** - I did not complete this part of the deliverable.
-- [ ] **Static middleware for frontend** - I did not complete this part of the deliverable.
-- [ ] **Calls to third party endpoints** - I did not complete this part of the deliverable.
-- [ ] **Backend service endpoints** - I did not complete this part of the deliverable.
-- [ ] **Frontend calls service endpoints** - I did not complete this part of the deliverable.
-- [ ] **Supports registration, login, logout, and restricted endpoint** - I did not complete this part of the deliverable.
-- [ ] **Uses BCrypt to hash passwords** - I did not complete this part of the deliverable.
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **Node.js/Express HTTP service** - I added an Express backend in `service/index.js` that runs on port 4000 and responds to `GET /api/health`.
+- [x] **Static middleware for frontend** - I used `express.static` to serve the built React app from the backend's `public` folder.
+- [x] **Calls to third party endpoints** - The About page uses `fetch` to load and display a random quote and its author from `https://quote.cs260.click`.
+- [x] **Backend service endpoints** - `GET /api/community/votes` returns the leaderboard, and `POST /api/community/votes` records a vote and returns the updated totals.
+- [x] **Frontend calls service endpoints** - The Community page fetches the leaderboard and submits votes. The Home page calls the registration, login, and logout endpoints, and the app checks the session on refresh.
+- [x] **Supports registration, login, logout, and restricted endpoint** - Express uses a session cookie to keep users signed in. The vote submission endpoint returns `401` when the session is missing or invalid.
+- [x] **Uses BCrypt to hash passwords** - I use `bcryptjs` to hash passwords during registration and compare them with the stored hash at login.
 
 ## 🚀 DB deliverable
 
