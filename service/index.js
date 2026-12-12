@@ -2,6 +2,7 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
+const path = require('node:path');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
@@ -19,7 +20,8 @@ const communityVotes = {
 app.set('trust proxy', 'loopback');
 app.use(express.json());
 app.use(cookieParser());
-app.use(express.static('public'));
+const publicDir = path.join(__dirname, 'public');
+app.use(express.static(publicDir));
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
@@ -114,6 +116,10 @@ app.post('/api/community/votes', (req, res) => {
 
   communityVotes[player] += 1;
   res.json(communityVotes);
+});
+
+app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
+  res.sendFile('index.html', { root: publicDir });
 });
 
 app.listen(port, () => {
