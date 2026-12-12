@@ -11,17 +11,21 @@ import { Compare } from './compare/compare';
 import { About } from './about/about';
 
 export default function App() {
-  const [userName, setUserName] = React.useState(
-    () => localStorage.getItem('nbaRankerUser') || ''
-  );
+  const [userName, setUserName] = React.useState(null);
 
   React.useEffect(() => {
-    if (userName) {
-      localStorage.setItem('nbaRankerUser', userName);
-    } else {
-      localStorage.removeItem('nbaRankerUser');
+    async function restoreSession() {
+      try {
+        const response = await fetch('/api/auth/session');
+        const session = response.ok ? await response.json() : null;
+        setUserName(session?.username || '');
+      } catch {
+        setUserName('');
+      }
     }
-  }, [userName]);
+
+    restoreSession();
+  }, []);
 
   return (
     <BrowserRouter>
@@ -40,7 +44,13 @@ export default function App() {
       <Routes>
         <Route
           path="/"
-          element={<Home userName={userName} onUserChange={setUserName} />}
+          element={
+            userName === null ? (
+              <main className="container">Checking session…</main>
+            ) : (
+              <Home userName={userName} onUserChange={setUserName} />
+            )
+          }
         />
         <Route path="/rankings" element={<Rankings />} />
         <Route path="/community" element={<Community />} />
