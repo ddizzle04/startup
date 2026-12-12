@@ -1,11 +1,5 @@
 import React from 'react';
 
-const startingVotes = {
-  'Shai Gilgeous-Alexander': 150,
-  'LeBron James': 135,
-  'Jayson Tatum': 100,
-};
-
 const mockUpdates = [
   'A fan updated their top 25.',
   'A fan moved Shai Gilgeous-Alexander to first place.',
@@ -13,17 +7,32 @@ const mockUpdates = [
 ];
 
 export function Community() {
-  const [votes, setVotes] = React.useState(() => {
-    const savedVotes = localStorage.getItem('nbaRankerCommunityVotes');
-    return savedVotes ? JSON.parse(savedVotes) : startingVotes;
-  });
-  const [selectedPlayer, setSelectedPlayer] = React.useState('Shai Gilgeous-Alexander');
+  const [votes, setVotes] = React.useState(null);
+  const [selectedPlayer, setSelectedPlayer] = React.useState('');
   const [message, setMessage] = React.useState('');
+  const [voting, setVoting] = React.useState(false);
   const [updateIndex, setUpdateIndex] = React.useState(0);
 
   React.useEffect(() => {
-    localStorage.setItem('nbaRankerCommunityVotes', JSON.stringify(votes));
-  }, [votes]);
+    async function loadVotes() {
+      try {
+        const response = await fetch('/api/community/votes');
+
+        if (!response.ok) {
+          setMessage('Could not load the leaderboard.');
+          return;
+        }
+
+        const totals = await response.json();
+        setVotes(totals);
+        setSelectedPlayer(Object.keys(totals)[0] || '');
+      } catch {
+        setMessage('Could not load the leaderboard.');
+      }
+    }
+
+    loadVotes();
+  }, []);
 
   React.useEffect(() => {
     const timer = setInterval(() => {
@@ -33,17 +42,34 @@ export function Community() {
     return () => clearInterval(timer);
   }, []);
 
-  function voteForPlayer(event) {
+  async function voteForPlayer(event) {
     event.preventDefault();
+    setVoting(true);
+    setMessage('');
 
-    setVotes((currentVotes) => ({
-      ...currentVotes,
-      [selectedPlayer]: currentVotes[selectedPlayer] + 1,
-    }));
-    setMessage(`You voted for ${selectedPlayer}.`);
+    try {
+      const response = await fetch('/api/community/votes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ player: selectedPlayer }),
+      });
+
+      const body = await response.json();
+
+      if (response.ok) {
+        setVotes(body);
+        setMessage(`You voted for ${selectedPlayer}.`);
+      } else {
+        setMessage(body.msg || 'Could not submit your vote.');
+      }
+    } catch {
+      setMessage('Could not submit your vote.');
+    } finally {
+      setVoting(false);
+    }
   }
 
-  const rankedPlayers = Object.entries(votes).sort(
+  const rankedPlayers = Object.entries(votes || {}).sort(
     (first, second) => second[1] - first[1]
   );
 
@@ -73,7 +99,7 @@ export function Community() {
         </tbody>
       </table>
 
-      <p>The leaderboard starts with sample votes. Your votes are saved in this browser.</p>
+      <p>The leaderboard starts with sample votes and resets when the server restarts.</p>
 
       <h3>Live Community Updates</h3>
       <p>Simulated update: {mockUpdates[updateIndex]}</p>
@@ -85,16 +111,21 @@ export function Community() {
           id="vote"
           className="form-select"
           value={selectedPlayer}
+          disabled={!votes || voting}
           onChange={(event) => setSelectedPlayer(event.target.value)}
         >
-          {Object.keys(startingVotes).map((player) => (
+          {Object.keys(votes || {}).map((player) => (
             <option key={player} value={player}>
               {player}
             </option>
           ))}
         </select>
 
-        <button type="submit" className="btn btn-primary mt-2">
+        <button
+          type="submit"
+          className="btn btn-primary mt-2"
+          disabled={!selectedPlayer || voting}
+        >
           Vote
         </button>
       </form>

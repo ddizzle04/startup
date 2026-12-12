@@ -10,6 +10,12 @@ const users = new Map();
 const sessions = new Map();
 const authCookie = 'nbaRankerToken';
 
+const communityVotes = {
+  'Shai Gilgeous-Alexander': 150,
+  'LeBron James': 135,
+  'Jayson Tatum': 100,
+};
+
 app.set('trust proxy', 'loopback');
 app.use(express.json());
 app.use(cookieParser());
@@ -24,6 +30,7 @@ function startSession(req, res, username) {
 
   const token = randomUUID();
   sessions.set(token, username);
+
   res.cookie(authCookie, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -68,6 +75,7 @@ app.post('/api/auth/login', async (req, res) => {
 
   const { username, password } = credentials;
   const passwordHash = users.get(username);
+
   if (!passwordHash || !(await bcrypt.compare(password, passwordHash))) {
     return res.status(401).json({ msg: 'Invalid username or password.' });
   }
@@ -88,6 +96,24 @@ app.delete('/api/auth/logout', (req, res) => {
   sessions.delete(req.cookies[authCookie]);
   res.clearCookie(authCookie);
   res.status(204).end();
+});
+
+app.get('/api/community/votes', (_req, res) => {
+  res.json(communityVotes);
+});
+
+app.post('/api/community/votes', (req, res) => {
+  if (!sessions.has(req.cookies[authCookie])) {
+    return res.status(401).json({ msg: 'Log in before voting.' });
+  }
+
+  const player = req.body?.player;
+  if (typeof player !== 'string' || !Object.hasOwn(communityVotes, player)) {
+    return res.status(400).json({ msg: 'Choose a player from the list.' });
+  }
+
+  communityVotes[player] += 1;
+  res.json(communityVotes);
 });
 
 app.listen(port, () => {
