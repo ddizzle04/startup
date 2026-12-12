@@ -1,14 +1,60 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 export function Home({ userName, onUserChange }) {
-  function handleLogin(event) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function handleLogin(event) {
     event.preventDefault();
 
     const form = new FormData(event.currentTarget);
-    const enteredName = form.get('username').trim();
+    const action = event.nativeEvent.submitter?.value || 'login';
 
-    if (enteredName) {
-      onUserChange(enteredName);
+    setError('');
+    setBusy(true);
+
+    try {
+      const response = await fetch(`/api/auth/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: form.get('username').trim(),
+          password: form.get('password'),
+        }),
+      });
+
+      const body = await response.json();
+
+      if (response.ok) {
+        onUserChange(body.username);
+      } else {
+        setError(body.msg || 'Login or registration failed.');
+      }
+    } catch {
+      setError('Could not reach the server. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    setError('');
+    setBusy(true);
+
+    try {
+      const response = await fetch('/api/auth/logout', {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        onUserChange('');
+      } else {
+        setError('Could not log out. Try again.');
+      }
+    } catch {
+      setError('Could not reach the server. Try again.');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -21,18 +67,19 @@ export function Home({ userName, onUserChange }) {
         with other fans.
       </p>
 
-        <a
-            className="btn btn-outline-secondary mb-3"
-            href="https://github.com/ddizzle04/startup"
-        >
+      <a
+        className="btn btn-outline-secondary mb-3"
+        href="https://github.com/ddizzle04/startup"
+      >
         View GitHub Repository
-        </a>
+      </a>
 
       {userName ? (
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => onUserChange('')}
+          onClick={handleLogout}
+          disabled={busy}
         >
           Logout
         </button>
@@ -59,17 +106,28 @@ export function Home({ userName, onUserChange }) {
               required
             />
 
-            <button type="submit" className="btn btn-primary">
+            <button
+              type="submit"
+              value="login"
+              className="btn btn-primary"
+              disabled={busy}
+            >
               Login
             </button>
 
-            <button type="submit" className="btn btn-secondary">
+            <button
+              type="submit"
+              value="create"
+              className="btn btn-secondary"
+              disabled={busy}
+            >
               Create Account
             </button>
           </form>
         </>
       )}
 
+      {error && <p className="text-danger" role="alert">{error}</p>}
       <p>Current user: {userName || 'Guest'}</p>
     </main>
   );
