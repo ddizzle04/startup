@@ -8,12 +8,14 @@ const {
   seedCommunityVotes,
   getCommunityVotes,
   addCommunityVote,
+  createUser,
+  findUser,
 } = require('./database');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
+const publicDir = path.join(__dirname, 'public');
 
-const users = new Map();
 const sessions = new Map();
 const authCookie = 'nbaRankerToken';
 
@@ -26,7 +28,6 @@ const communityVotes = {
 app.set('trust proxy', 'loopback');
 app.use(express.json());
 app.use(cookieParser());
-const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
 app.get('/api/health', (_req, res) => {
@@ -44,6 +45,7 @@ function startSession(req, res, username) {
     sameSite: 'lax',
     secure: req.secure,
   });
+
   res.json({ username });
 }
 
@@ -67,11 +69,15 @@ app.post('/api/auth/create', async (req, res) => {
   const { username, password } = credentials;
   const passwordHash = await bcrypt.hash(password, 10);
 
-  if (users.has(username)) {
-    return res.status(409).json({ msg: 'That username is already taken.' });
+  try {
+    await createUser(username, passwordHash);
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ msg: 'That username is already taken.' });
+    }
+    throw error;
   }
 
-  users.set(username, passwordHash);
   startSession(req, res, username);
 });
 
@@ -82,9 +88,9 @@ app.post('/api/auth/login', async (req, res) => {
   }
 
   const { username, password } = credentials;
-  const passwordHash = users.get(username);
+  const user = await findUser(username);
 
-  if (!passwordHash || !(await bcrypt.compare(password, passwordHash))) {
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return res.status(401).json({ msg: 'Invalid username or password.' });
   }
 
@@ -138,7 +144,7 @@ async function start() {
       console.log(`NBA Player Ranker service listening on port ${port}`);
     });
   } catch (error) {
-    console.error(`Could not connect to MongoDB (${error.name}).`);
+    console.error(`Could not initialize MongoDB (${error.name}).`);
     process.exit(1);
   }
 }

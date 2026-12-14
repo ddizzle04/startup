@@ -38,6 +38,17 @@ async function addCommunityVote(player) {
   );
 }
 
+async function createUser(username, passwordHash) {
+  await db.collection('users').insertOne({
+    _id: username,
+    passwordHash,
+  });
+}
+
+async function findUser(username) {
+  return db.collection('users').findOne({ _id: username });
+}
+
 module.exports = {
   db,
   connectDatabase,
