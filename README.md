@@ -126,9 +126,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Stores data in MongoDB** - I did not complete this part of the deliverable.
-- [ ] **Stores credentials in MongoDB** - I did not complete this part of the deliverable.
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **Stores data in MongoDB** - I store Community vote totals in the `communityVotes` collection in MongoDB Atlas. The Community page loads the totals through Express, and each vote updates the stored count. The counts survive a backend restart.
+- [x] **Stores credentials in MongoDB** - I store each username and its BCrypt password hash in the `users` collection. On login, Express retrieves the account from MongoDB and checks the entered password against the stored hash. Accounts survive a backend restart.
 
 ## 🚀 WebSocket deliverable
 
