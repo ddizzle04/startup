@@ -3,6 +3,7 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');
+const { connectDatabase } = require('./database');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
@@ -122,6 +123,18 @@ app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
   res.sendFile('index.html', { root: publicDir });
 });
 
-app.listen(port, () => {
-  console.log(`NBA Player Ranker service listening on port ${port}`);
-});
+async function start() {
+  try {
+    await connectDatabase();
+    console.log('Connected to MongoDB');
+
+    app.listen(port, () => {
+      console.log(`NBA Player Ranker service listening on port ${port}`);
+    });
+  } catch (error) {
+    console.error(`Could not connect to MongoDB (${error.name}).`);
+    process.exit(1);
+  }
+}
+
+start();
