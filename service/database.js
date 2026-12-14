@@ -26,4 +26,22 @@ async function seedCommunityVotes(startingVotes) {
   }
 }
 
-module.exports = { db, connectDatabase, seedCommunityVotes };
+async function getCommunityVotes() {
+  const rows = await db.collection('communityVotes').find().toArray();
+  return Object.fromEntries(rows.map((row) => [row._id, row.count]));
+}
+
+async function addCommunityVote(player) {
+  await db.collection('communityVotes').updateOne(
+    { _id: player },
+    { $inc: { count: 1 } }
+  );
+}
+
+module.exports = {
+  db,
+  connectDatabase,
+  seedCommunityVotes,
+  getCommunityVotes,
+  addCommunityVote,
+};

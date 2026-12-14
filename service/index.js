@@ -3,7 +3,12 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');
-const { connectDatabase, seedCommunityVotes } = require('./database');
+const {
+  connectDatabase,
+  seedCommunityVotes,
+  getCommunityVotes,
+  addCommunityVote,
+} = require('./database');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
@@ -101,11 +106,11 @@ app.delete('/api/auth/logout', (req, res) => {
   res.status(204).end();
 });
 
-app.get('/api/community/votes', (_req, res) => {
-  res.json(communityVotes);
+app.get('/api/community/votes', async (_req, res) => {
+  res.json(await getCommunityVotes());
 });
 
-app.post('/api/community/votes', (req, res) => {
+app.post('/api/community/votes', async (req, res) => {
   if (!sessions.has(req.cookies[authCookie])) {
     return res.status(401).json({ msg: 'Log in before voting.' });
   }
@@ -115,8 +120,8 @@ app.post('/api/community/votes', (req, res) => {
     return res.status(400).json({ msg: 'Choose a player from the list.' });
   }
 
-  communityVotes[player] += 1;
-  res.json(communityVotes);
+  await addCommunityVote(player);
+  res.json(await getCommunityVotes());
 });
 
 app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
