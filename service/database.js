@@ -14,4 +14,16 @@ async function connectDatabase() {
   await db.command({ ping: 1 });
 }
 
-module.exports = { db, connectDatabase };
+async function seedCommunityVotes(startingVotes) {
+  const collection = db.collection('communityVotes');
+
+  for (const [player, count] of Object.entries(startingVotes)) {
+    await collection.updateOne(
+      { _id: player },
+      { $setOnInsert: { count } },
+      { upsert: true }
+    );
+  }
+}
+
+module.exports = { db, connectDatabase, seedCommunityVotes };

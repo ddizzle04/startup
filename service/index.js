@@ -3,7 +3,7 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
 const path = require('node:path');
-const { connectDatabase } = require('./database');
+const { connectDatabase, seedCommunityVotes } = require('./database');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
@@ -126,6 +126,7 @@ app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
 async function start() {
   try {
     await connectDatabase();
+    await seedCommunityVotes(communityVotes);
     console.log('Connected to MongoDB');
 
     app.listen(port, () => {
