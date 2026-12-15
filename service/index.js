@@ -11,6 +11,8 @@ const {
   createUser,
   findUser,
 } = require('./database');
+const http = require('node:http');
+const { WebSocketServer, WebSocket } = require('ws');
 
 const app = express();
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
@@ -132,6 +134,21 @@ app.post('/api/community/votes', async (req, res) => {
 
 app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
   res.sendFile('index.html', { root: publicDir });
+});
+
+const server = http.createServer(app);
+const webSocketServer = new WebSocketServer({ server, path: '/ws' });
+
+webSocketServer.on('connection', async (socket) => {
+  try {
+    const votes = await getCommunityVotes();
+
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'communityVotes', votes }));
+    }
+  } catch {
+    socket.close(1011, 'Could not load community votes');
+  }
 });
 
 async function start() {
