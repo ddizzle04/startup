@@ -128,8 +128,17 @@ app.post('/api/community/votes', async (req, res) => {
     return res.status(400).json({ msg: 'Choose a player from the list.' });
   }
 
-  await addCommunityVote(player);
-  res.json(await getCommunityVotes());
+    await addCommunityVote(player);
+  const votes = await getCommunityVotes();
+  const message = JSON.stringify({ type: 'communityVotes', votes });
+
+  for (const socket of webSocketServer.clients) {
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(message);
+    }
+  }
+
+  res.json(votes);
 });
 
 app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
@@ -157,7 +166,7 @@ async function start() {
     await seedCommunityVotes(communityVotes);
     console.log('Connected to MongoDB');
 
-    app.listen(port, () => {
+    server.listen(port, () => {
       console.log(`NBA Player Ranker service listening on port ${port}`);
     });
   } catch (error) {

@@ -1,45 +1,62 @@
 import React from 'react';
 
-const mockUpdates = [
-  'A fan updated their top 25.',
-  'A fan moved Shai Gilgeous-Alexander to first place.',
-  'A fan added Jayson Tatum to their rankings.',
-];
-
 export function Community() {
   const [votes, setVotes] = React.useState(null);
   const [selectedPlayer, setSelectedPlayer] = React.useState('');
   const [message, setMessage] = React.useState('');
   const [voting, setVoting] = React.useState(false);
-  const [updateIndex, setUpdateIndex] = React.useState(0);
+  const [liveStatus, setLiveStatus] = React.useState('Connecting to live updates…');
 
   React.useEffect(() => {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    let active = true;
+    let receivedLiveVotes = false;
+
+    function showVotes(totals) {
+      setVotes(totals);
+      setSelectedPlayer((current) => current || Object.keys(totals)[0] || '');
+    }
+
     async function loadVotes() {
       try {
         const response = await fetch('/api/community/votes');
-
         if (!response.ok) {
-          setMessage('Could not load the leaderboard.');
-          return;
+          throw new Error('Could not load the leaderboard.');
         }
 
         const totals = await response.json();
-        setVotes(totals);
-        setSelectedPlayer(Object.keys(totals)[0] || '');
+        if (active && !receivedLiveVotes) {
+          showVotes(totals);
+        }
       } catch {
-        setMessage('Could not load the leaderboard.');
+        if (active && !receivedLiveVotes) {
+          setMessage('Could not load the leaderboard.');
+        }
       }
     }
 
+    socket.onopen = () => setLiveStatus('Live updates connected.');
+    socket.onclose = () => setLiveStatus('Live updates disconnected.');
+
+    socket.onmessage = (event) => {
+      const update = JSON.parse(event.data);
+
+      if (update.type === 'communityVotes') {
+        receivedLiveVotes = true;
+        showVotes(update.votes);
+      }
+    };
+
     loadVotes();
-  }, []);
 
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setUpdateIndex((index) => (index + 1) % mockUpdates.length);
-    }, 5000);
-
-    return () => clearInterval(timer);
+    return () => {
+      active = false;
+      socket.onopen = null;
+      socket.onclose = null;
+      socket.onmessage = null;
+      socket.close();
+    };
   }, []);
 
   async function voteForPlayer(event) {
@@ -99,10 +116,10 @@ export function Community() {
         </tbody>
       </table>
 
-      <p>The leaderboard starts with sample votes and resets when the server restarts.</p>
+      <p>Votes are saved in MongoDB.</p>
 
       <h3>Live Community Updates</h3>
-      <p>Simulated update: {mockUpdates[updateIndex]}</p>
+      <p role="status">{liveStatus}</p>
 
       <h3>Vote for a Player</h3>
       <form onSubmit={voteForPlayer}>
