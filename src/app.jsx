@@ -52,9 +52,15 @@ export default function App() {
             )
           }
         />
-        <Route path="/rankings" element={<Rankings />} />
+        <Route
+          path="/rankings"
+          element={<Rankings key={userName} userName={userName} />}
+        />
         <Route path="/community" element={<Community />} />
-        <Route path="/compare" element={<Compare />} />
+        <Route
+          path="/compare"
+          element={<Compare key={userName} userName={userName} />}
+        />
         <Route path="/about" element={<About />} />
       </Routes>
 
