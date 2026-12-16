@@ -55,4 +55,6 @@ module.exports = {
   seedCommunityVotes,
   getCommunityVotes,
   addCommunityVote,
+  createUser,
+  findUser,
 };
