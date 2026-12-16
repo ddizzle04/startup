@@ -49,6 +49,40 @@ async function findUser(username) {
   return db.collection('users').findOne({ _id: username });
 }
 
+async function saveUserRankings(username, players) {
+  await db.collection('rankings').updateOne(
+    { _id: username },
+    { $set: { players } },
+    { upsert: true }
+  );
+}
+
+async function getCommunityRankings() {
+  const lists = await db.collection('rankings').find().toArray();
+  const totals = new Map();
+
+  for (const { players } of lists) {
+    players.forEach((player, index) => {
+      const key = player.toLowerCase();
+      const total = totals.get(key) || { player, sum: 0, count: 0 };
+
+      total.sum += index + 1;
+      total.count += 1;
+      totals.set(key, total);
+    });
+  }
+
+  return Array.from(totals.values(), ({ player, sum, count }) => ({
+    player,
+    average: sum / count,
+    count,
+  }))
+    .sort((a, b) =>
+      a.average - b.average || b.count - a.count || a.player.localeCompare(b.player)
+    )
+    .slice(0, 25);
+}
+
 module.exports = {
   db,
   connectDatabase,
@@ -57,4 +91,6 @@ module.exports = {
   addCommunityVote,
   createUser,
   findUser,
+  saveUserRankings,
+  getCommunityRankings,
 };

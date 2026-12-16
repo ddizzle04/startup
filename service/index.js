@@ -2,7 +2,10 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
+const http = require('node:http');
 const path = require('node:path');
+const { WebSocket, WebSocketServer } = require('ws');
+
 const {
   connectDatabase,
   seedCommunityVotes,
@@ -10,11 +13,13 @@ const {
   addCommunityVote,
   createUser,
   findUser,
+  saveUserRankings,
+  getCommunityRankings,
 } = require('./database');
-const http = require('node:http');
-const { WebSocketServer, WebSocket } = require('ws');
 
 const app = express();
+const server = http.createServer(app);
+const webSocketServer = new WebSocketServer({ server, path: '/ws' });
 const port = process.argv.length > 2 ? Number(process.argv[2]) : 4000;
 const publicDir = path.join(__dirname, 'public');
 
@@ -32,9 +37,15 @@ app.use(express.json());
 app.use(cookieParser());
 app.use(express.static(publicDir));
 
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
+function broadcast(update) {
+  const message = JSON.stringify(update);
+
+  for (const socket of webSocketServer.clients) {
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(message);
+    }
+  }
+}
 
 function startSession(req, res, username) {
   sessions.delete(req.cookies[authCookie]);
@@ -61,6 +72,10 @@ function readCredentials(body) {
 
   return { username, password };
 }
+
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok' });
+});
 
 app.post('/api/auth/create', async (req, res) => {
   const credentials = readCredentials(req.body);
@@ -128,35 +143,59 @@ app.post('/api/community/votes', async (req, res) => {
     return res.status(400).json({ msg: 'Choose a player from the list.' });
   }
 
-    await addCommunityVote(player);
+  await addCommunityVote(player);
   const votes = await getCommunityVotes();
-  const message = JSON.stringify({ type: 'communityVotes', votes });
 
-  for (const socket of webSocketServer.clients) {
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(message);
-    }
+  broadcast({ type: 'communityVotes', votes });
+  res.json(votes);
+});
+
+app.get('/api/community/rankings', async (_req, res) => {
+  res.json(await getCommunityRankings());
+});
+
+app.put('/api/rankings', async (req, res) => {
+  const username = sessions.get(req.cookies[authCookie]);
+  if (!username) {
+    return res.status(401).json({ msg: 'Log in to save your rankings.' });
   }
 
-  res.json(votes);
+  const submitted = req.body?.players;
+  if (
+    !Array.isArray(submitted) ||
+    submitted.length > 25 ||
+    submitted.some((player) => typeof player !== 'string' || !player.trim())
+  ) {
+    return res.status(400).json({ msg: 'Submit a list of up to 25 players.' });
+  }
+
+  const players = submitted.map((player) => player.trim());
+  const uniqueNames = new Set(players.map((player) => player.toLowerCase()));
+
+  if (uniqueNames.size !== players.length) {
+    return res.status(400).json({ msg: 'Each player can appear only once.' });
+  }
+
+  await saveUserRankings(username, players);
+  const rankings = await getCommunityRankings();
+
+  broadcast({ type: 'communityRankings', rankings });
+  res.json({ players });
 });
 
 app.get(['/', '/rankings', '/community', '/compare', '/about'], (_req, res) => {
   res.sendFile('index.html', { root: publicDir });
 });
 
-const server = http.createServer(app);
-const webSocketServer = new WebSocketServer({ server, path: '/ws' });
-
 webSocketServer.on('connection', async (socket) => {
   try {
-    const votes = await getCommunityVotes();
+    const rankings = await getCommunityRankings();
 
     if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: 'communityVotes', votes }));
+      socket.send(JSON.stringify({ type: 'communityRankings', rankings }));
     }
   } catch {
-    socket.close(1011, 'Could not load community votes');
+    socket.close(1011, 'Could not load community rankings');
   }
 });
 

@@ -12,7 +12,6 @@ export function Compare({ userName }) {
       const saved = JSON.parse(
         localStorage.getItem(`nbaRankerRankings:${userName}`) || '[]'
       );
-
       return Array.isArray(saved)
         ? saved.filter((name) => typeof name === 'string')
         : [];
@@ -26,7 +25,7 @@ export function Compare({ userName }) {
 
     async function loadCommunityRankings() {
       try {
-        const response = await fetch('/api/community/votes', {
+        const response = await fetch('/api/community/rankings', {
           signal: controller.signal,
         });
 
@@ -34,12 +33,8 @@ export function Compare({ userName }) {
           throw new Error('Could not load community rankings.');
         }
 
-        const votes = await response.json();
-        const rankedPlayers = Object.entries(votes)
-          .sort((first, second) => second[1] - first[1])
-          .map(([player]) => player);
-
-        setCommunityRankings(rankedPlayers);
+        const rankings = await response.json();
+        setCommunityRankings(rankings.map(({ player }) => player));
       } catch {
         if (!controller.signal.aborted) {
           setError('Could not load community rankings.');
@@ -52,6 +47,7 @@ export function Compare({ userName }) {
   }, []);
 
   const community = communityRankings || [];
+
   const comparisons = myRankings
     .map((player, rank) => ({
       player,
@@ -66,82 +62,127 @@ export function Compare({ userName }) {
     ({ rank, communityRank }) => rank === communityRank
   );
 
+  const consensusScore = comparisons.length
+    ? Math.round((matchingRanks.length / comparisons.length) * 100)
+    : null;
+
   const differences = comparisons
     .map(({ player, rank, communityRank }) => ({
       player,
-      spots: communityRank - rank,
+      yourRank: rank + 1,
+      communityRank: communityRank + 1,
+      delta: communityRank - rank,
     }))
-    .filter(({ spots }) => spots !== 0)
-    .sort((first, second) => Math.abs(second.spots) - Math.abs(first.spots));
+    .filter(({ delta }) => delta !== 0)
+    .sort((first, second) => Math.abs(second.delta) - Math.abs(first.delta))
+    .slice(0, 3);
 
   return (
     <main className="container">
-      <h2>Compare Rankings</h2>
-      <p>Compare your saved rankings with the Community leaderboard.</p>
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2>NBA Opinion Report</h2>
 
-      {userName !== null && myRankings.length === 0 && (
-        <p>
-          Save a list on <Link to="/rankings">My Rankings</Link> to fill in
-          your column.
-        </p>
-      )}
+        {userName && (
+          <p className="mb-0">
+            <span className="badge rounded-pill bg-primary me-2" aria-hidden="true">
+              {userName.charAt(0).toUpperCase()}
+            </span>
+            {userName}
+          </p>
+        )}
+      </div>
 
       {error && <p role="alert">{error}</p>}
+
       {!error && communityRankings === null && (
-        <p>Loading community rankings…</p>
+        <p role="status">Loading community rankings…</p>
       )}
 
       {communityRankings !== null && (
         <>
-          <table className="table table-striped">
-            <thead>
-              <tr>
-                <th>Rank</th>
-                <th>My Rankings</th>
-                <th>Community</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from(
-                { length: Math.max(myRankings.length, community.length) },
-                (_, index) => (
-                  <tr key={index}>
-                    <td>{index + 1}</td>
-                    <td>{myRankings[index] || '—'}</td>
-                    <td>{community[index] || '—'}</td>
-                  </tr>
-                )
-              )}
-            </tbody>
-          </table>
+          <section className="text-center border rounded p-4 my-4">
+            <h3>Consensus Score</h3>
 
-          <h2 id="report">My Opinion Report</h2>
-
-          {comparisons.length > 0 ? (
-            <>
-              <p>
-                {Math.round((matchingRanks.length / comparisons.length) * 100)}%
-                {' '}of players on both lists have the same rank.
+            {consensusScore === null ? (
+              <p className="mb-0">
+                Save a list with a player from the Community leaderboard to see
+                your score. <Link to="/rankings">Edit My Rankings</Link>
               </p>
+            ) : (
+              <>
+                <p className="display-4 fw-bold mb-1">{consensusScore}%</p>
+                <p className="mb-0">
+                  You and the community gave {matchingRanks.length} of{' '}
+                  {comparisons.length} shared players the same rank.
+                </p>
+              </>
+            )}
+          </section>
 
-              {differences.length > 0 && (
-                <ul>
-                  {differences.slice(0, 3).map(({ player, spots }) => (
-                    <li key={player}>
-                      {player} is {Math.abs(spots)}
-                      {' '}{Math.abs(spots) === 1 ? 'spot' : 'spots'}
-                      {' '}{spots > 0 ? 'higher' : 'lower'} on your list.
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          ) : (
-            <p>
-              Add a player from the Community leaderboard to see your opinion
-              report.
-            </p>
-          )}
+          <section>
+            <h3>Most Controversial Rankings</h3>
+
+            {differences.length > 0 ? (
+              <div className="table-responsive">
+                <table className="table table-striped">
+                  <thead>
+                    <tr>
+                      <th scope="col">Player</th>
+                      <th scope="col">You</th>
+                      <th scope="col">Community</th>
+                      <th scope="col">Difference</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {differences.map(({ player, yourRank, communityRank, delta }) => (
+                      <tr key={player}>
+                        <th scope="row">{player}</th>
+                        <td>{yourRank}</td>
+                        <td>{communityRank}</td>
+                        <td>
+                          {Math.abs(delta)} {delta > 0 ? 'higher' : 'lower'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p>
+                {comparisons.length
+                  ? 'You and the community agree on every shared player.'
+                  : 'There are no shared players to compare yet.'}
+              </p>
+            )}
+          </section>
+
+          <details className="mt-4">
+            <summary>Compare Rankings with Community</summary>
+
+            <div className="table-responsive mt-2">
+              <table className="table table-striped">
+                <thead>
+                  <tr>
+                    <th scope="col">Rank</th>
+                    <th scope="col">My Rankings</th>
+                    <th scope="col">Community</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Array.from(
+                    { length: Math.max(myRankings.length, community.length) },
+                    (_, index) => (
+                      <tr key={index}>
+                        <td>{index + 1}</td>
+                        <td>{myRankings[index] || '—'}</td>
+                        <td>{community[index] || '—'}</td>
+                      </tr>
+                    )
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </details>
         </>
       )}
     </main>

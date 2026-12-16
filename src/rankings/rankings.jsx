@@ -29,13 +29,42 @@ const starterPlayerPhotos = {
   'Pascal Siakam': 1627783,
 };
 
-const starterPlayers = Object.keys(starterPlayerPhotos);
-const photoIds = new Map(
-  Object.entries(starterPlayerPhotos).map(([player, id]) => [
-    player.toLowerCase(),
+export const starterPlayers = Object.keys(starterPlayerPhotos);
+
+export const photoIds = new Map(
+  Object.entries(starterPlayerPhotos).map(([name, id]) => [
+    name.toLowerCase(),
     id,
   ])
 );
+
+export function PlayerPhoto({ player }) {
+  const id = photoIds.get(player.toLowerCase());
+  const [photoFailed, setPhotoFailed] = React.useState(false);
+
+  if (!id || photoFailed) {
+    return (
+      <span
+        className="d-inline-flex align-items-center justify-content-center rounded bg-light text-secondary"
+        style={{ width: 52, height: 38 }}
+        aria-hidden="true"
+      >
+        {player.charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={`https://cdn.nba.com/headshots/nba/latest/260x190/${id}.png`}
+      alt=""
+      width={52}
+      height={38}
+      loading="lazy"
+      onError={() => setPhotoFailed(true)}
+    />
+  );
+}
 
 export function Rankings({ userName }) {
   const storageKey = `nbaRankerRankings:${userName}`;
@@ -49,7 +78,7 @@ export function Rankings({ userName }) {
         return saved.filter((name) => typeof name === 'string');
       }
     } catch {
-      // Use the starter list if saved rankings cannot be read.
+      // Use the starter list if browser storage is unavailable.
     }
 
     return [...starterPlayers];
@@ -57,12 +86,14 @@ export function Rankings({ userName }) {
 
   const [playerName, setPlayerName] = React.useState('');
   const [message, setMessage] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const hasOpenSpots = players.length < starterPlayers.length;
 
   function addPlayer(event) {
     event.preventDefault();
     const name = playerName.trim();
 
-    if (!name || players.length >= starterPlayers.length) return;
+    if (!name || !hasOpenSpots) return;
 
     if (players.some((player) => player.toLowerCase() === name.toLowerCase())) {
       setMessage(`${name} is already on your list.`);
@@ -101,12 +132,37 @@ export function Rankings({ userName }) {
     setMessage('');
   }
 
-  function saveRankings() {
+  async function saveRankings() {
+    setSaving(true);
+    setMessage('');
+
     try {
-      localStorage.setItem(storageKey, JSON.stringify(players));
-      setMessage('Rankings saved.');
+      const response = await fetch('/api/rankings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ players }),
+      });
+
+      const body = await response.json();
+
+      if (!response.ok) {
+        setMessage(body.msg || body.message || 'Could not save your rankings.');
+        return;
+      }
+
+      const savedPlayers = Array.isArray(body.players) ? body.players : players;
+      setPlayers(savedPlayers);
+
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(savedPlayers));
+        setMessage('Rankings saved.');
+      } catch {
+        setMessage('Rankings submitted. Browser storage is unavailable for Compare.');
+      }
     } catch {
-      setMessage('Could not save your rankings in this browser.');
+      setMessage('Could not save your rankings.');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -126,11 +182,12 @@ export function Rankings({ userName }) {
             .
           </p>
 
-          {players.length < starterPlayers.length && (
+          {hasOpenSpots && (
             <button
               type="button"
               className="btn btn-outline-primary mb-3"
               onClick={fillOpenSpots}
+              disabled={saving}
             >
               {players.length === 0 ? 'Load Starter Rankings' : 'Fill Open Spots'}
             </button>
@@ -141,75 +198,52 @@ export function Rankings({ userName }) {
             role="list"
             style={{ maxWidth: '32rem' }}
           >
-            {players.map((player, index) => {
-              const photoId = photoIds.get(player.toLowerCase());
+            {players.map((player, index) => (
+              <li
+                key={player}
+                className="list-group-item d-grid align-items-center gap-2"
+                style={{ gridTemplateColumns: '3ch 52px minmax(0, 1fr) auto' }}
+              >
+                <span className="text-end text-secondary">{index + 1}.</span>
+                <PlayerPhoto player={player} />
+                <span className="text-break">{player}</span>
 
-              return (
-                <li
-                  key={player}
-                  className="list-group-item d-grid align-items-center gap-2"
-                  style={{ gridTemplateColumns: '3ch 36px minmax(0, 1fr) auto' }}
-                >
-                  <span className="text-end text-secondary">{index + 1}.</span>
-
-                  <span
-                    className="d-flex align-items-center justify-content-center overflow-hidden rounded-circle bg-light"
-                    style={{ width: 36, height: 36 }}
+                <div className="d-flex align-items-center gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    style={{ width: '2rem' }}
+                    aria-label={`Move ${player} up`}
+                    disabled={saving || index === 0}
+                    onClick={() => movePlayer(index, -1)}
                   >
-                    {photoId ? (
-                      <img
-                        src={`https://cdn.nba.com/headshots/nba/latest/260x190/${photoId}.png`}
-                        alt=""
-                        width="36"
-                        height="36"
-                        loading="lazy"
-                        style={{ objectFit: 'cover' }}
-                      />
-                    ) : (
-                      <span aria-hidden="true">{player.charAt(0).toUpperCase()}</span>
-                    )}
-                  </span>
-
-                  <span className="text-break">{player}</span>
-
-                  <div className="d-flex align-items-center gap-1">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-secondary"
-                      style={{ width: '2rem' }}
-                      aria-label={`Move ${player} up`}
-                      disabled={index === 0}
-                      onClick={() => movePlayer(index, -1)}
-                    >
-                      ↑
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-secondary"
-                      style={{ width: '2rem' }}
-                      aria-label={`Move ${player} down`}
-                      disabled={index === players.length - 1}
-                      onClick={() => movePlayer(index, 1)}
-                    >
-                      ↓
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-danger"
-                      aria-label={`Remove ${player}`}
-                      onClick={() => removePlayer(index)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    style={{ width: '2rem' }}
+                    aria-label={`Move ${player} down`}
+                    disabled={saving || index === players.length - 1}
+                    onClick={() => movePlayer(index, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-danger"
+                    aria-label={`Remove ${player}`}
+                    disabled={saving}
+                    onClick={() => removePlayer(index)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
           </ol>
 
-          {players.length < starterPlayers.length && (
+          {hasOpenSpots && (
             <form className="mt-3" onSubmit={addPlayer}>
               <label htmlFor="player">Player name</label>
               <input
@@ -217,10 +251,10 @@ export function Rankings({ userName }) {
                 className="form-control"
                 value={playerName}
                 onChange={(event) => setPlayerName(event.target.value)}
+                disabled={saving}
                 required
               />
-
-              <button type="submit" className="btn btn-primary mt-2">
+              <button type="submit" className="btn btn-primary mt-2" disabled={saving}>
                 Add Player
               </button>
             </form>
@@ -230,8 +264,9 @@ export function Rankings({ userName }) {
             type="button"
             className="btn btn-success mt-3"
             onClick={saveRankings}
+            disabled={saving}
           >
-            Save Rankings
+            {saving ? 'Saving…' : 'Save Rankings'}
           </button>
 
           <p role="status">{message}</p>

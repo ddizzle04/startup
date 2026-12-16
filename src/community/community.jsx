@@ -1,40 +1,41 @@
 import React from 'react';
+import { PlayerPhoto, starterPlayers } from '../rankings/rankings';
+
+const starterRankings = starterPlayers.slice(0, 25).map((player) => ({
+  player,
+  average: null,
+}));
 
 export function Community() {
-  const [votes, setVotes] = React.useState(null);
-  const [selectedPlayer, setSelectedPlayer] = React.useState('');
-  const [message, setMessage] = React.useState('');
-  const [voting, setVoting] = React.useState(false);
-  const [liveStatus, setLiveStatus] = React.useState('Connecting to live updates…');
+  const [rankings, setRankings] = React.useState(null);
+  const [error, setError] = React.useState('');
 
   React.useEffect(() => {
+    const controller = new AbortController();
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socketUrl = `${protocol}//${window.location.host}/ws`;
 
-    let active = true;
-    let receivedLiveVotes = false;
     let socket;
-    let reconnectTimer;
+    let retryTimer;
+    let receivedLiveRankings = false;
 
-    function showVotes(totals) {
-      setVotes(totals);
-      setSelectedPlayer((current) => current || Object.keys(totals)[0] || '');
-    }
-
-    async function loadVotes() {
+    async function loadRankings() {
       try {
-        const response = await fetch('/api/community/votes');
-        if (!response.ok) {
-          throw new Error('Could not load the leaderboard.');
-        }
+        const response = await fetch('/api/community/rankings', {
+          signal: controller.signal,
+        });
 
-        const totals = await response.json();
-        if (active && !receivedLiveVotes) {
-          showVotes(totals);
+        if (!response.ok) throw new Error('Could not load community rankings.');
+
+        const data = await response.json();
+        if (!Array.isArray(data)) throw new Error('Invalid rankings response.');
+
+        if (!controller.signal.aborted && !receivedLiveRankings) {
+          setRankings(data);
         }
       } catch {
-        if (active && !receivedLiveVotes) {
-          setMessage('Could not load the leaderboard.');
+        if (!controller.signal.aborted && !receivedLiveRankings) {
+          setError('Could not load community rankings.');
         }
       }
     }
@@ -42,132 +43,88 @@ export function Community() {
     function connect() {
       socket = new WebSocket(socketUrl);
 
-      socket.onopen = () => {
-        if (active) {
-          setLiveStatus('Live updates connected.');
-        }
-      };
-
-      socket.onmessage = (event) => {
-        if (!active) return;
-
-        const update = JSON.parse(event.data);
-        if (update.type === 'communityVotes') {
-          receivedLiveVotes = true;
-          showVotes(update.votes);
-          setMessage((current) =>
-            current === 'Could not load the leaderboard.' ? '' : current
-          );
+      socket.onmessage = ({ data }) => {
+        try {
+          const message = JSON.parse(data);
+          if (
+            !controller.signal.aborted &&
+            message.type === 'communityRankings' &&
+            Array.isArray(message.rankings)
+          ) {
+            receivedLiveRankings = true;
+            setRankings(message.rankings);
+            setError('');
+          }
+        } catch {
+          // Ignore messages the page cannot read.
         }
       };
 
       socket.onclose = () => {
-        if (!active) return;
-
-        setLiveStatus('Reconnecting to live updates…');
-        reconnectTimer = window.setTimeout(connect, 2000);
+        if (!controller.signal.aborted) {
+          retryTimer = window.setTimeout(connect, 2000);
+        }
       };
     }
 
+    loadRankings();
     connect();
-    loadVotes();
 
     return () => {
-      active = false;
-      window.clearTimeout(reconnectTimer);
-      socket.close();
+      controller.abort();
+      window.clearTimeout(retryTimer);
+      socket?.close();
     };
   }, []);
 
-  async function voteForPlayer(event) {
-    event.preventDefault();
-    setVoting(true);
-    setMessage('');
-
-    try {
-      const response = await fetch('/api/community/votes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ player: selectedPlayer }),
-      });
-
-      const body = await response.json();
-
-      if (response.ok) {
-        setVotes(body);
-        setMessage(`You voted for ${selectedPlayer}.`);
-      } else {
-        setMessage(body.msg || 'Could not submit your vote.');
-      }
-    } catch {
-      setMessage('Could not submit your vote.');
-    } finally {
-      setVoting(false);
-    }
-  }
-
-  const rankedPlayers = Object.entries(votes || {}).sort(
-    (first, second) => second[1] - first[1]
-  );
+  const showStarterRankings = rankings?.length === 0;
+  const displayedRankings = showStarterRankings ? starterRankings : rankings;
 
   return (
     <main className="container">
-      <h2>Community Rankings</h2>
-      <p>See how NBA fans rank the greatest players.</p>
+      <h2>Community Top 25</h2>
 
-      <h3>Top Community Players</h3>
+      {showStarterRankings ? (
+        <p>
+          Starter rankings from{' '}
+          <a href="https://www.theringer.com/nba-ranked/top-100">
+            The Ringer’s NBA Top 100
+          </a>
+          . Community averages appear after the first submission.
+        </p>
+      ) : (
+        <p>Average position across submitted lists that include each player.</p>
+      )}
 
-      <table className="table table-striped">
-        <thead>
-          <tr>
-            <th>Rank</th>
-            <th>Player</th>
-            <th>Votes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rankedPlayers.map(([player, voteCount], index) => (
-            <tr key={player}>
-              <td>{index + 1}</td>
-              <td>{player}</td>
-              <td>{voteCount}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {error && <p role="alert">{error}</p>}
+      {!error && rankings === null && <p role="status">Loading rankings…</p>}
 
-      <p>Votes are saved in MongoDB.</p>
-
-      <h3>Live Community Updates</h3>
-      <p role="status">{liveStatus}</p>
-
-      <h3>Vote for a Player</h3>
-      <form onSubmit={voteForPlayer}>
-        <label htmlFor="vote">Choose a player:</label>
-        <select
-          id="vote"
-          className="form-select"
-          value={selectedPlayer}
-          disabled={!votes || voting}
-          onChange={(event) => setSelectedPlayer(event.target.value)}
-        >
-          {Object.keys(votes || {}).map((player) => (
-            <option key={player} value={player}>
-              {player}
-            </option>
-          ))}
-        </select>
-
-        <button
-          type="submit"
-          className="btn btn-primary mt-2"
-          disabled={!selectedPlayer || voting}
-        >
-          Vote
-        </button>
-      </form>
-
-      <p role="status">{message}</p>
+      {displayedRankings?.length > 0 && (
+        <div className="table-responsive" style={{ maxWidth: '38rem' }}>
+          <table className="table table-striped align-middle">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col"><span className="visually-hidden">Photo</span></th>
+                <th scope="col">Player</th>
+                <th scope="col" className="text-end">Community Average</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedRankings.map(({ player, average }, index) => (
+                <tr key={player}>
+                  <td>{index + 1}</td>
+                  <td><PlayerPhoto player={player} /></td>
+                  <th scope="row" className="fw-normal">{player}</th>
+                  <td className="text-end">
+                    {average === null ? '—' : average.toFixed(1)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </main>
   );
 }
