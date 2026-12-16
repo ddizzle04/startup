@@ -9,9 +9,12 @@ export function Community() {
 
   React.useEffect(() => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+    const socketUrl = `${protocol}//${window.location.host}/ws`;
+
     let active = true;
     let receivedLiveVotes = false;
+    let socket;
+    let reconnectTimer;
 
     function showVotes(totals) {
       setVotes(totals);
@@ -36,25 +39,42 @@ export function Community() {
       }
     }
 
-    socket.onopen = () => setLiveStatus('Live updates connected.');
-    socket.onclose = () => setLiveStatus('Live updates disconnected.');
+    function connect() {
+      socket = new WebSocket(socketUrl);
 
-    socket.onmessage = (event) => {
-      const update = JSON.parse(event.data);
+      socket.onopen = () => {
+        if (active) {
+          setLiveStatus('Live updates connected.');
+        }
+      };
 
-      if (update.type === 'communityVotes') {
-        receivedLiveVotes = true;
-        showVotes(update.votes);
-      }
-    };
+      socket.onmessage = (event) => {
+        if (!active) return;
 
+        const update = JSON.parse(event.data);
+        if (update.type === 'communityVotes') {
+          receivedLiveVotes = true;
+          showVotes(update.votes);
+          setMessage((current) =>
+            current === 'Could not load the leaderboard.' ? '' : current
+          );
+        }
+      };
+
+      socket.onclose = () => {
+        if (!active) return;
+
+        setLiveStatus('Reconnecting to live updates…');
+        reconnectTimer = window.setTimeout(connect, 2000);
+      };
+    }
+
+    connect();
     loadVotes();
 
     return () => {
       active = false;
-      socket.onopen = null;
-      socket.onclose = null;
-      socket.onmessage = null;
+      window.clearTimeout(reconnectTimer);
       socket.close();
     };
   }, []);
