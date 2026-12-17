@@ -19,7 +19,7 @@ Have you ever wondered how your NBA opinions compare to everyone else's? NBA Ran
 
 ### Design
 
-![NBA Opinion Report](./IMG_8178.png)
+![NBA Opinion Report](./public/IMG_8178.png)
 
 After creating their rankings by ordering players out of a pool of NBA players, this is what the resulting page will look like.
 
@@ -134,9 +134,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Backend listens for WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **Frontend makes WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **Data sent over WebSocket connection** - I did not complete this part of the deliverable.
-- [ ] **WebSocket data displayed** - I did not complete this part of the deliverable.
-- [ ] **Application is fully functional** - I did not complete this part of the deliverable.
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **Backend listens for WebSocket connection** - The Express service accepts WebSocket connections at `/ws`.
+- [x] **Frontend makes WebSocket connection** - The Community page connects to `/ws` when it opens and reconnects if the connection drops.
+- [x] **Data sent over WebSocket connection** - The server sends the current Community Top 25 when a client connects. When a user saves their rankings, the server recalculates the community averages and broadcasts the updated leaderboard.
+- [x] **WebSocket data displayed** - The Community page uses the WebSocket messages to update the leaderboard and its average ranks without a page refresh.
+- [x] **Application is fully functional** - Users can sign in, edit and save their Top 25, view live Community rankings, and compare their saved list with the community through the Consensus Score.
