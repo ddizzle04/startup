@@ -9,6 +9,52 @@ const client = new MongoClient(
 
 const db = client.db('nbaRanker');
 
+const starterPlayers = require('./starterPlayers.json');
+const starterBallotWeight = 10;
+
+async function getCommunityRankings() {
+  const ballots = await db.collection('rankings').find({}).toArray();
+  const totals = new Map();
+
+  starterPlayers.forEach((player, index) => {
+    totals.set(player.toLowerCase(), {
+      player,
+      total: (index + 1) * starterBallotWeight,
+      count: 0,
+    });
+  });
+
+  for (const { players } of ballots) {
+    players.forEach((player, index) => {
+      const key = player.toLowerCase();
+
+      if (!totals.has(key)) {
+        totals.set(key, {
+          player,
+          total: (starterPlayers.length + 1) * starterBallotWeight,
+          count: 0,
+        });
+      }
+
+      const entry = totals.get(key);
+      entry.total += index + 1;
+      entry.count += 1;
+    });
+  }
+
+  return Array.from(totals.values(), ({ player, total, count }) => ({
+    player,
+    average: total / (starterBallotWeight + count),
+    count,
+  }))
+    .sort((a, b) =>
+      a.average - b.average ||
+      b.count - a.count ||
+      a.player.localeCompare(b.player)
+    )
+    .slice(0, starterPlayers.length);
+}
+
 async function connectDatabase() {
   await client.connect();
   await db.command({ ping: 1 });

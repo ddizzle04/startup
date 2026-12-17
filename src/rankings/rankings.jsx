@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import starterPlayers from '../../service/starterPlayers.json';
 
 const starterPlayerPhotos = {
   'Victor Wembanyama': 1641705,
@@ -29,7 +30,7 @@ const starterPlayerPhotos = {
   'Pascal Siakam': 1627783,
 };
 
-export const starterPlayers = Object.keys(starterPlayerPhotos);
+export { starterPlayers };
 
 export const photoIds = new Map(
   Object.entries(starterPlayerPhotos).map(([name, id]) => [

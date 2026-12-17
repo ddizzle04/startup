@@ -1,6 +1,30 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 
+function getConsensusScore(myPlayers, communityPlayers) {
+  const listSize = 25;
+  const unranked = listSize + 1;
+  const maxGap = listSize * unranked;
+
+  const myRanks = new Map(
+    myPlayers.slice(0, listSize).map((name, index) => [name.toLowerCase(), index + 1])
+  );
+  const communityRanks = new Map(
+    communityPlayers.slice(0, listSize).map((name, index) => [name.toLowerCase(), index + 1])
+  );
+
+  const players = new Set([...myRanks.keys(), ...communityRanks.keys()]);
+  let totalGap = 0;
+
+  for (const player of players) {
+    const myRank = myRanks.get(player) ?? unranked;
+    const communityRank = communityRanks.get(player) ?? unranked;
+    totalGap += Math.abs(myRank - communityRank);
+  }
+
+  return Math.max(0, 100 * (1 - totalGap / maxGap));
+}
+
 export function Compare({ userName }) {
   const [communityRankings, setCommunityRankings] = React.useState(null);
   const [error, setError] = React.useState('');
@@ -111,10 +135,6 @@ export function Compare({ userName }) {
             ) : (
               <>
                 <p className="display-4 fw-bold mb-1">{consensusScore}%</p>
-                <p className="mb-0">
-                  You and the community gave {matchingRanks.length} of{' '}
-                  {comparisons.length} shared players the same rank.
-                </p>
               </>
             )}
           </section>
